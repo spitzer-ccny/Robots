@@ -1,0 +1,1239 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="An interactive, GPU-rendered planar inverse kinematics workcell with per-link turn rules and reachability analysis.">
+  <title>Robot IK Workcell · 2D</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #030805;
+      color: #d8ffe1;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+    }
+
+    body { position: relative; }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      touch-action: none;
+      cursor: crosshair;
+    }
+
+    .panel {
+      position: absolute;
+      z-index: 1;
+      border: 1px solid rgba(78, 255, 112, .15);
+      background: rgba(4, 12, 6, .86);
+      box-shadow: 0 16px 48px rgba(0, 0, 0, .22);
+      backdrop-filter: blur(16px);
+    }
+
+    .heading {
+      top: 24px;
+      left: 24px;
+      min-width: 260px;
+      padding: 18px 20px;
+      border-radius: 14px;
+    }
+
+    .eyebrow {
+      margin: 0 0 8px;
+      color: #55ff6b;
+      font-size: 10px;
+      font-weight: 750;
+      letter-spacing: .18em;
+      text-transform: uppercase;
+    }
+
+    h1 {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 650;
+      letter-spacing: -.035em;
+    }
+
+    .subtitle {
+      margin: 7px 0 0;
+      color: #88a88e;
+      font-size: 12px;
+    }
+
+    .status {
+      top: 24px;
+      right: 24px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      max-width: min(360px, calc(100vw - 48px));
+      padding: 12px 15px;
+      border-radius: 999px;
+      color: #b4d8b8;
+      font-size: 11px;
+    }
+
+    .light {
+      width: 8px;
+      height: 8px;
+      flex: 0 0 auto;
+      border-radius: 50%;
+      background: #687987;
+    }
+
+    .light.ready {
+      background: #55ff68;
+      box-shadow: 0 0 14px rgba(85, 255, 104, .7);
+    }
+
+    .light.error { background: #ff786f; }
+
+    .controls {
+      right: 24px;
+      bottom: 24px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      padding: 10px 12px 10px 16px;
+      border-radius: 12px;
+    }
+
+    .chain-menu { position: relative; flex: 0 0 auto; }
+
+    .chain-menu summary {
+      list-style: none;
+      border: 1px solid rgba(78, 255, 112, .24);
+      border-radius: 8px;
+      padding: 9px 10px;
+      color: #c8f5ce;
+      font-size: 11px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .chain-menu summary::-webkit-details-marker { display: none; }
+    .chain-menu summary::after { content: "⌄"; margin-left: 7px; color: #55ff6b; }
+
+    .chain-popover {
+      position: absolute;
+      z-index: 3;
+      bottom: calc(100% + 10px);
+      left: 0;
+      display: grid;
+      gap: 10px;
+      width: 210px;
+      padding: 12px;
+      border: 1px solid rgba(78, 255, 112, .24);
+      border-radius: 11px;
+      background: #07110a;
+      box-shadow: 0 16px 40px rgba(0, 0, 0, .4);
+    }
+
+    .chain-stepper {
+      display: grid;
+      grid-template-columns: 34px 1fr 34px;
+      align-items: center;
+      gap: 8px;
+      text-align: center;
+    }
+
+    .chain-stepper button { padding: 7px; font-size: 15px; }
+    .chain-count { color: #b4e8bd; font-size: 11px; }
+    .link-help { margin: 0; color: #78977e; font-size: 10px; line-height: 1.4; }
+
+    .link-list {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 5px;
+      max-height: min(38vh, 250px);
+      overflow-y: auto;
+    }
+
+    .link-lock {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      width: 100%;
+      padding: 7px;
+      border-color: rgba(78, 255, 112, .18);
+      background: rgba(30, 95, 40, .12);
+      color: #a4cbaa;
+      font-size: 10px;
+    }
+
+    .link-lock[aria-pressed="true"] {
+      border-color: rgba(148, 255, 31, .75);
+      background: rgba(108, 255, 18, .16);
+      color: #baff56;
+    }
+
+    .link-state { font-size: 8px; letter-spacing: .08em; }
+    button:disabled { opacity: .42; cursor: not-allowed; }
+
+    .hint {
+      color: #88a88e;
+      font-size: 11px;
+      line-height: 1.5;
+    }
+
+    .hint strong { color: #c8f5ce; font-weight: 600; }
+
+    button {
+      border: 1px solid rgba(85, 255, 107, .3);
+      border-radius: 8px;
+      padding: 9px 11px;
+      background: rgba(85, 255, 107, .08);
+      color: #8dff9d;
+      font: inherit;
+      font-size: 11px;
+      cursor: pointer;
+    }
+
+    button:hover { background: rgba(85, 255, 107, .16); }
+    button:focus-visible { outline: 2px solid #55ff6b; outline-offset: 3px; }
+
+    .error-card {
+      position: absolute;
+      z-index: 2;
+      top: 50%;
+      left: 50%;
+      width: min(520px, calc(100vw - 40px));
+      padding: 24px;
+      transform: translate(-50%, -50%);
+      border: 1px solid rgba(255, 120, 111, .28);
+      border-radius: 14px;
+      background: #111923;
+      box-shadow: 0 24px 80px rgba(0, 0, 0, .55);
+    }
+
+    .error-card[hidden] { display: none; }
+    .error-card h2 { margin: 0 0 10px; font-size: 17px; }
+    .error-card p { margin: 0; color: #a9bac8; font-size: 13px; line-height: 1.65; }
+    .error-card code { color: #8dff9d; }
+
+    :root {
+      color-scheme: dark;
+      background: #28164f;
+      color: #f0eafa;
+    }
+
+    .panel {
+      border: 1px solid #574581;
+      background: rgba(43, 26, 83, .96);
+      box-shadow: none;
+      backdrop-filter: none;
+    }
+
+    .heading { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+    .eyebrow { color: #66edf0; font-size: 15px; letter-spacing: 0; }
+    h1 { color: #66edf0; font-size: 34px; font-weight: 650; letter-spacing: 0; line-height: 1.08; }
+    .subtitle { color: #d0c3e7; font-size: 17px; line-height: 1.35; }
+    .status { border-radius: 0; color: #eee7f7; font-size: 14px; }
+    .light.ready { background: #53df91; box-shadow: none; }
+    .light.error { background: #ff8f9b; }
+    .coverage {
+      top: 80px;
+      right: 24px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 3px 12px;
+      width: min(340px, calc(100vw - 48px));
+      padding: 13px 15px;
+      border-radius: 0;
+      border-left: 3px solid #66edf0;
+      color: #eee7f7;
+      background: #2b1a56;
+    }
+
+    .coverage-label { color: #e1d7f0; font-size: 14px; font-weight: 600; letter-spacing: 0; }
+    .coverage-value { color: #66edf0; font-size: 30px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .coverage-detail { grid-column: 1 / -1; color: #c9bddf; font-size: 12px; line-height: 1.4; }
+
+    .controls { border-radius: 0; border-top: 1px solid #66528f; background: #2b1a56; }
+    .chain-menu summary {
+      border-color: #705b9c;
+      border-radius: 0;
+      background: #3a2869;
+      color: #6feaf0;
+      font-size: 14px;
+    }
+    .chain-menu summary::after { color: #6feaf0; }
+    .chain-popover {
+      border-color: #66528f;
+      border-radius: 0;
+      background: #2b1a56;
+      box-shadow: none;
+      width: 280px;
+    }
+    .chain-count { color: #e2d9ef; font-size: 14px; }
+    .link-help { color: #c9bddf; font-size: 13px; line-height: 1.45; }
+    .link-list { grid-template-columns: 1fr; gap: 6px; }
+    .link-row { display: grid; grid-template-columns: minmax(0, 1fr) 86px; gap: 6px; }
+    .rotation-select {
+      min-width: 0;
+      width: 100%;
+      border: 1px solid #705b9c;
+      border-radius: 0;
+      padding: 8px;
+      background: #342260;
+      color: #efe8f8;
+      font: inherit;
+      font-size: 13px;
+    }
+    .rotation-select:focus-visible { outline: 2px solid #66edf0; outline-offset: 2px; }
+    .rotation-select option { background: #342260; color: #efe8f8; }
+    .link-lock {
+      justify-content: center;
+      border-color: #705b9c;
+      border-radius: 0;
+      background: #342260;
+      color: #efe8f8;
+      font-size: 13px;
+    }
+    .link-lock[aria-pressed="true"] {
+      border-color: #e07e9b;
+      background: #51234f;
+      color: #ffc0ce;
+    }
+    .link-state { font-size: 10px; letter-spacing: 0; }
+    .hint { color: #d0c3e7; font-size: 13px; }
+    .hint strong { color: #f3edfb; }
+    button {
+      border-color: #705b9c;
+      border-radius: 0;
+      background: #3a2869;
+      color: #75edf1;
+      font-size: 13px;
+    }
+    button:hover { background: #4a347d; }
+    button:focus-visible { outline-color: #66edf0; }
+    .error-card { border-color: #a85870; border-radius: 0; background: #2b1a56; color: #f0eafa; box-shadow: none; }
+    .error-card p { color: #d0c3e7; }
+    .error-card code { color: #66edf0; }
+
+    @media (max-width: 820px) {
+      .heading { top: 14px; right: 14px; left: 14px; width: auto; min-width: 0; padding: 14px 16px; }
+      .status { top: 176px; right: 14px; left: 14px; max-width: none; font-size: 13px; }
+      .coverage { top: 224px; right: 14px; left: 14px; width: auto; padding: 10px; }
+      .coverage-label, .coverage-detail { font-size: 12px; }
+      .coverage-value { font-size: 24px; }
+      .controls { right: 14px; bottom: 14px; left: 14px; justify-content: space-between; gap: 8px; padding: 9px; }
+      .hint { max-width: 48%; font-size: 10px; }
+    }
+
+    :root { background: #000; color: #f5f5f5; }
+    .panel { border-color: #444; background: rgba(12, 12, 12, .96); }
+    .heading { background: transparent; }
+    .eyebrow, h1, .coverage-value { color: #fff; }
+    .subtitle, .coverage-detail, .link-help, .hint { color: #bbb; }
+    .status, .coverage-label { color: #eee; }
+    .light.ready { background: #fff; box-shadow: none; }
+    .light.error { background: #999; }
+    .coverage { border-left-color: #fff; background: #101010; }
+    .controls { border-top-color: #444; background: #0a0a0a; }
+    .chain-menu summary, button {
+      border-color: #666;
+      background: #171717;
+      color: #fff;
+    }
+    .chain-menu summary::after { color: #fff; }
+    .chain-popover { border-color: #555; background: #101010; }
+    .chain-count, .hint strong { color: #fff; }
+    .rotation-select {
+      border-color: #666;
+      background: #171717;
+      color: #fff;
+      color-scheme: dark;
+    }
+    .rotation-select option { background: #171717; color: #fff; }
+    .rotation-select:focus-visible, button:focus-visible { outline-color: #fff; }
+    .link-lock { border-color: #555; background: #171717; color: #ddd; }
+    .link-lock[aria-pressed="true"] { border-color: #fff; background: #fff; color: #000; }
+    button:hover { background: #333; }
+    .error-card { border-color: #888; background: #101010; color: #fff; }
+    .error-card p { color: #ccc; }
+    .error-card code { color: #fff; }
+    .no-script-message {
+      position: absolute;
+      z-index: 2;
+      top: 50%;
+      left: 50%;
+      width: min(520px, calc(100vw - 40px));
+      padding: 24px;
+      transform: translate(-50%, -50%);
+      border: 1px solid #888;
+      background: #101010;
+      color: #fff;
+      line-height: 1.5;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="view" aria-label="Interactive GPU-rendered inverse kinematics arm"></canvas>
+
+  <header class="panel heading">
+    <p class="eyebrow">INDUSTRIAL ROBOTICS // GPU IK</p>
+    <h1>Planar IK Workcell</h1>
+    <p class="subtitle">Move the target. Set a turn rule for each link.</p>
+  </header>
+
+  <div class="panel status" role="status" aria-live="polite">
+    <span id="status-light" class="light"></span>
+    <span id="status-text">Requesting WebGPU adapter…</span>
+  </div>
+
+  <div class="panel coverage" role="status" aria-live="polite" aria-label="Reachable grid compared with the free-turn maximum">
+    <span class="coverage-label">Reachable vs. free-turn range</span>
+    <strong id="coverage-percent" class="coverage-value">--%</strong>
+    <span class="coverage-detail">Grid reach compared with a free, unlocked chain. The 5% tolerance stays inside the white boundary.</span>
+  </div>
+
+  <div class="panel controls">
+    <details class="chain-menu">
+      <summary id="chain-summary">Chain · 7</summary>
+      <div class="chain-popover">
+        <div class="chain-stepper">
+          <button id="remove-link" type="button" aria-label="Remove one link">−</button>
+          <span id="chain-count" class="chain-count">7 links</span>
+          <button id="add-link" type="button" aria-label="Add one link">+</button>
+        </div>
+        <p class="link-help">Turn direction is relative to the previous link; link 1 uses the base axis. A lock holds its current direction.</p>
+        <div id="link-list" class="link-list" aria-label="Per-link rotation modes and direction locks"></div>
+      </div>
+    </details>
+    <div class="hint"><strong>Left-drag</strong> to move the goal · <strong>right-drag</strong> to pan<br><strong>White outline</strong> = free-turn max · <strong>Bright dots / white target</strong> = current setup reaches · dim = not reached</div>
+    <button id="reset" type="button">Reset target</button>
+  </div>
+
+  <section id="error-card" class="error-card" hidden>
+    <h2>WebGPU hardware rendering is unavailable</h2>
+    <p id="error-message"></p>
+  </section>
+
+  <noscript><div class="no-script-message">Enable JavaScript to run this interactive GPU demo.</div></noscript>
+
+  <script type="module">
+    const canvas = document.querySelector("#view");
+    const statusText = document.querySelector("#status-text");
+    const statusLight = document.querySelector("#status-light");
+    const errorCard = document.querySelector("#error-card");
+    const errorMessage = document.querySelector("#error-message");
+    const resetButton = document.querySelector("#reset");
+    const chainSummary = document.querySelector("#chain-summary");
+    const chainCount = document.querySelector("#chain-count");
+    const removeLinkButton = document.querySelector("#remove-link");
+    const addLinkButton = document.querySelector("#add-link");
+    const linkList = document.querySelector("#link-list");
+    const coveragePercent = document.querySelector("#coverage-percent");
+
+    const MIN_SEGMENTS = 3;
+    const DEFAULT_SEGMENTS = 7;
+    const MAX_SEGMENTS = 11;
+    const MAX_JOINTS = MAX_SEGMENTS + 1;
+    const MAX_GRID_POINTS = 4096;
+    const GRID_SPACING_CSS = 48;
+    let segmentCount = DEFAULT_SEGMENTS;
+    let lockMask = 0;
+    let pendingCaptureMask = 0;
+    let gridPointCount = 0;
+    let reachabilityDirty = true;
+    let coverageGeneration = 0;
+    let coverageReadbackPending = false;
+    let maxFreeReachableCount = 0;
+    const rotationModes = new Uint32Array(MAX_SEGMENTS);
+    const computeShader = `
+      const MAX_SEGMENTS: u32 = ${MAX_SEGMENTS}u;
+      const MAX_JOINTS: u32 = ${MAX_JOINTS}u;
+      const OUTLINE_HALF_WIDTH: f32 = 2.5;
+
+      struct Params {
+        goal: vec2<f32>,
+        canvas: vec2<f32>,
+        root: vec2<f32>,
+        linkLength: f32,
+        segmentCount: u32,
+        lockMask: u32,
+        captureMask: u32,
+        viewOffset: vec2<f32>,
+      }
+
+      struct AnalysisParams {
+        count: u32,
+        tolerance: f32,
+        padding: vec2<f32>,
+      }
+
+      @group(0) @binding(0) var<storage, read_write> joints: array<vec2<f32>, MAX_JOINTS>;
+      @group(0) @binding(1) var<uniform> params: Params;
+      @group(0) @binding(2) var<storage, read> renderJoints: array<vec2<f32>, MAX_JOINTS>;
+      @group(0) @binding(3) var<storage, read_write> lockDirections: array<vec2<f32>, MAX_SEGMENTS>;
+      @group(0) @binding(4) var<storage, read> linkRotationModes: array<u32, MAX_SEGMENTS>;
+      @group(0) @binding(5) var<storage, read> gridPoints: array<vec2<f32>>;
+      @group(0) @binding(6) var<storage, read_write> gridReachability: array<u32>;
+      @group(0) @binding(7) var<uniform> analysis: AnalysisParams;
+      @group(0) @binding(8) var<storage, read> renderReachability: array<u32>;
+      @group(0) @binding(9) var<storage, read_write> coverageCounter: atomic<u32>;
+
+      fn unitOr(v: vec2<f32>, fallback: vec2<f32>) -> vec2<f32> {
+        let magnitude = length(v);
+        if (magnitude > 0.0001) {
+          return v / magnitude;
+        }
+        return fallback;
+      }
+
+      fn constrainTurn(previous: vec2<f32>, next: vec2<f32>, mode: u32) -> vec2<f32> {
+        let screenTurn = previous.x * next.y - previous.y * next.x;
+        if ((mode == 1u && screenTurn < 0.0) || (mode == 2u && screenTurn > 0.0)) {
+          return unitOr(previous * (2.0 * dot(previous, next)) - next, previous);
+        }
+        return next;
+      }
+
+      fn insideFreeReachEnvelope(point: vec2<f32>) -> bool {
+        let distance = length(point - params.root);
+        let maximumRadius = params.linkLength * f32(params.segmentCount);
+        let minimumRadius = select(0.0, params.linkLength, params.segmentCount % 2u == 1u);
+        return distance >= minimumRadius && distance <= maximumRadius;
+      }
+
+      fn canReach(goal: vec2<f32>) -> bool {
+        let root = params.root;
+        let segmentCount = params.segmentCount;
+        let jointCount = segmentCount + 1u;
+        let initialDirection = unitOr(goal - root, vec2<f32>(1.0, 0.0));
+        let perpendicular = vec2<f32>(-initialDirection.y, initialDirection.x);
+        let slack = max(params.linkLength * f32(segmentCount) - length(goal - root), 0.0);
+        var solvedJoints: array<vec2<f32>, MAX_JOINTS>;
+
+        for (var i = 0u; i < jointCount; i += 1u) {
+          let along = params.linkLength * f32(i);
+          let bend = sin(f32(i) / f32(segmentCount) * 3.14159265) * min(slack * 0.5, params.linkLength * 2.0);
+          solvedJoints[i] = root + initialDirection * along + perpendicular * bend;
+        }
+
+        for (var iteration = 0u; iteration < 32u; iteration += 1u) {
+          solvedJoints[segmentCount] = goal;
+          for (var i = 0u; i < segmentCount; i += 1u) {
+            let index = segmentCount - 1u - i;
+            let direction = unitOr(solvedJoints[index] - solvedJoints[index + 1u], -initialDirection);
+            solvedJoints[index] = solvedJoints[index + 1u] + direction * params.linkLength;
+          }
+
+          solvedJoints[0] = root;
+          for (var i = 0u; i < segmentCount; i += 1u) {
+            var direction = unitOr(solvedJoints[i + 1u] - solvedJoints[i], initialDirection);
+            if ((params.lockMask & (1u << i)) != 0u) {
+              direction = unitOr(lockDirections[i], initialDirection);
+            } else {
+              var previousDirection = vec2<f32>(1.0, 0.0);
+              if (i > 0u) {
+                previousDirection = unitOr(solvedJoints[i] - solvedJoints[i - 1u], initialDirection);
+              }
+              direction = constrainTurn(previousDirection, direction, linkRotationModes[i]);
+            }
+            solvedJoints[i + 1u] = solvedJoints[i] + direction * params.linkLength;
+          }
+        }
+        return length(solvedJoints[segmentCount] - goal) <= analysis.tolerance;
+      }
+
+      @compute @workgroup_size(1)
+      fn solve() {
+        let root = params.root;
+        let goal = params.goal;
+        let segmentCount = params.segmentCount;
+        let jointCount = segmentCount + 1u;
+        for (var i = 0u; i < segmentCount; i += 1u) {
+          if ((params.captureMask & (1u << i)) != 0u) {
+            lockDirections[i] = unitOr(joints[i + 1u] - joints[i], vec2<f32>(1.0, 0.0));
+          }
+        }
+        let initialDirection = unitOr(goal - root, vec2<f32>(1.0, 0.0));
+        let perpendicular = vec2<f32>(-initialDirection.y, initialDirection.x);
+        let slack = max(params.linkLength * f32(segmentCount) - length(goal - root), 0.0);
+
+        for (var i = 0u; i < jointCount; i += 1u) {
+          let along = params.linkLength * f32(i);
+          let bend = sin(f32(i) / f32(segmentCount) * 3.14159265) * min(slack * 0.5, params.linkLength * 2.0);
+          joints[i] = root + initialDirection * along + perpendicular * bend;
+        }
+
+        for (var iteration = 0u; iteration < 32u; iteration += 1u) {
+          joints[segmentCount] = goal;
+
+          for (var i = 0u; i < segmentCount; i += 1u) {
+            let index = segmentCount - 1u - i;
+            let direction = unitOr(joints[index] - joints[index + 1u], -initialDirection);
+            joints[index] = joints[index + 1u] + direction * params.linkLength;
+          }
+
+          joints[0] = root;
+          for (var i = 0u; i < segmentCount; i += 1u) {
+            var direction = unitOr(joints[i + 1u] - joints[i], initialDirection);
+            if ((params.lockMask & (1u << i)) != 0u) {
+              direction = unitOr(lockDirections[i], initialDirection);
+            } else {
+              var previousDirection = vec2<f32>(1.0, 0.0);
+              if (i > 0u) {
+                previousDirection = unitOr(joints[i] - joints[i - 1u], initialDirection);
+              }
+              direction = constrainTurn(previousDirection, direction, linkRotationModes[i]);
+            }
+            joints[i + 1u] = joints[i] + direction * params.linkLength;
+          }
+        }
+      }
+
+      @compute @workgroup_size(64)
+      fn analyzeReachability(@builtin(global_invocation_id) id: vec3<u32>) {
+        let index = id.x;
+        if (index >= analysis.count) {
+          return;
+        }
+        var unrestricted = params.lockMask == 0u;
+        for (var i = 0u; i < params.segmentCount; i += 1u) {
+          if (linkRotationModes[i] != 0u) {
+            unrestricted = false;
+          }
+        }
+
+        let point = gridPoints[index];
+        var reachable = insideFreeReachEnvelope(point);
+        if (reachable && !unrestricted) {
+          reachable = canReach(point);
+        }
+        if (reachable) {
+          atomicAdd(&coverageCounter, 1u);
+        }
+        gridReachability[index] = select(0u, 1u, reachable);
+      }
+
+      fn clipSpace(position: vec2<f32>) -> vec4<f32> {
+        let normalized = (position + params.viewOffset) / params.canvas;
+        return vec4<f32>(normalized.x * 2.0 - 1.0, 1.0 - normalized.y * 2.0, 0.0, 1.0);
+      }
+
+      struct VertexOut {
+        @builtin(position) position: vec4<f32>,
+        @location(0) color: vec4<f32>,
+      }
+
+      @vertex
+      fn vsFreeReachOutline(
+        @builtin(vertex_index) vertexIndex: u32
+      ) -> VertexOut {
+        let corners = array<vec2<f32>, 6>(
+          vec2<f32>(-1.0, -1.0),
+          vec2<f32>(1.0, -1.0),
+          vec2<f32>(1.0, 1.0),
+          vec2<f32>(-1.0, -1.0),
+          vec2<f32>(1.0, 1.0),
+          vec2<f32>(-1.0, 1.0)
+        );
+        let extent = params.linkLength * f32(params.segmentCount) + OUTLINE_HALF_WIDTH + 1.0;
+        let position = params.root + corners[vertexIndex] * extent;
+        var output: VertexOut;
+        output.position = clipSpace(position);
+        output.color = vec4<f32>(0.92, 0.92, 0.92, 1.0);
+        return output;
+      }
+
+      @vertex
+      fn vsBackground(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
+        let positions = array<vec2<f32>, 3>(
+          vec2<f32>(-1.0, -1.0),
+          vec2<f32>(3.0, -1.0),
+          vec2<f32>(-1.0, 3.0)
+        );
+        return vec4<f32>(positions[index], 0.0, 1.0);
+      }
+
+      @fragment
+      fn fsBackground(@builtin(position) position: vec4<f32>) -> @location(0) vec4<f32> {
+        let base = vec3<f32>(0.015, 0.015, 0.015);
+        return vec4<f32>(base, 1.0);
+      }
+
+      @vertex
+      fn vsReachabilityDot(
+        @builtin(vertex_index) vertexIndex: u32,
+        @builtin(instance_index) dotIndex: u32
+      ) -> VertexOut {
+        let offsets = array<vec2<f32>, 6>(
+          vec2<f32>(-1.0, -1.0),
+          vec2<f32>(1.0, -1.0),
+          vec2<f32>(1.0, 1.0),
+          vec2<f32>(-1.0, -1.0),
+          vec2<f32>(1.0, 1.0),
+          vec2<f32>(-1.0, 1.0)
+        );
+        let center = gridPoints[dotIndex];
+        let point = center + offsets[vertexIndex] * 2.5;
+        let isReachable = renderReachability[dotIndex] != 0u;
+        var output: VertexOut;
+        output.position = clipSpace(point);
+        output.color = vec4<f32>(select(vec3<f32>(0.18), vec3<f32>(0.88), isReachable), 1.0);
+        return output;
+      }
+
+      @vertex
+      fn vsSegment(@builtin(vertex_index) vertexIndex: u32) -> VertexOut {
+        let segment = vertexIndex / 6u;
+        let corner = vertexIndex % 6u;
+        let along = array<f32, 6>(0.0, 0.0, 1.0, 0.0, 1.0, 1.0)[corner];
+        let side = array<f32, 6>(-1.0, 1.0, 1.0, -1.0, 1.0, -1.0)[corner];
+        let start = renderJoints[segment];
+        let end = renderJoints[segment + 1u];
+        let direction = unitOr(end - start, vec2<f32>(1.0, 0.0));
+        let center = mix(start, end, along);
+        let position = center + vec2<f32>(-direction.y, direction.x) * side * 4.0;
+        let blend = f32(segment) / f32(params.segmentCount - 1u);
+        var output: VertexOut;
+        output.position = clipSpace(position);
+        let freeColor = mix(vec3<f32>(0.34), vec3<f32>(0.94), blend);
+        let isLocked = (params.lockMask & (1u << segment)) != 0u;
+        output.color = vec4<f32>(select(freeColor, vec3<f32>(0.42), isLocked), 1.0);
+        return output;
+      }
+
+      @vertex
+      fn vsJoint(
+        @builtin(vertex_index) vertexIndex: u32,
+        @builtin(instance_index) jointIndex: u32
+      ) -> VertexOut {
+        let corner = vertexIndex % 3u;
+        let sector = f32(vertexIndex / 3u);
+        let angleA = sector * 1.04719755;
+        let angleB = (sector + 1.0) * 1.04719755;
+        let isGoal = jointIndex == params.segmentCount + 1u;
+        var center = params.goal;
+        var radius = 13.0;
+        var color = vec4<f32>(0.48, 0.48, 0.48, 1.0);
+        if (!isGoal) {
+          center = renderJoints[jointIndex];
+          radius = 8.0;
+          color = vec4<f32>(0.76, 0.76, 0.76, 1.0);
+        } else if (
+          insideFreeReachEnvelope(params.goal)
+          && length(renderJoints[params.segmentCount] - params.goal) <= params.linkLength * 0.05
+        ) {
+          color = vec4<f32>(0.98, 0.98, 0.98, 1.0);
+        }
+        var position = center;
+        if (corner == 1u) {
+          position += vec2<f32>(cos(angleA), sin(angleA)) * radius;
+        } else if (corner == 2u) {
+          position += vec2<f32>(cos(angleB), sin(angleB)) * radius;
+        }
+        var output: VertexOut;
+        output.position = clipSpace(position);
+        if (jointIndex == 0u) {
+          output.color = vec4<f32>(0.98, 0.98, 0.98, 1.0);
+        } else if (isGoal) {
+          output.color = color;
+        } else {
+          output.color = color;
+        }
+        return output;
+      }
+
+      @fragment
+      fn fsColor(input: VertexOut) -> @location(0) vec4<f32> {
+        return input.color;
+      }
+
+      @fragment
+      fn fsFreeReachOutline(@builtin(position) pixelPosition: vec4<f32>) -> @location(0) vec4<f32> {
+        let center = params.root + params.viewOffset;
+        let radiusFromRoot = length(pixelPosition.xy - center);
+        let maximumRadius = params.linkLength * f32(params.segmentCount);
+        let onOuterBoundary = abs(radiusFromRoot - maximumRadius) <= OUTLINE_HALF_WIDTH;
+        let onInnerBoundary = params.segmentCount % 2u == 1u
+          && abs(radiusFromRoot - params.linkLength) <= OUTLINE_HALF_WIDTH;
+        if (!onOuterBoundary && !onInnerBoundary) {
+          discard;
+        }
+        return vec4<f32>(0.92, 0.92, 0.92, 1.0);
+      }
+    `;
+
+    function setStatus(message, state) {
+      statusText.textContent = message;
+      statusLight.className = `light ${state}`;
+    }
+
+    function showError(message) {
+      setStatus("GPU unavailable", "error");
+      errorMessage.textContent = message;
+      errorCard.hidden = false;
+    }
+
+    async function start() {
+      if (!navigator.gpu) {
+        throw new Error("WebGPU is unavailable. Use a current Chrome or Edge browser over HTTPS (or localhost) with hardware acceleration enabled.");
+      }
+
+      const adapter = await navigator.gpu.requestAdapter();
+      if (!adapter) {
+        throw new Error("The browser could not find a WebGPU adapter. Check the graphics driver and browser hardware-acceleration settings.");
+      }
+
+      const adapterInfo = adapter.info;
+      if (adapterInfo.isFallbackAdapter) {
+        throw new Error("The browser selected a software fallback adapter. This demo requires a hardware WebGPU adapter.");
+      }
+
+      const device = await adapter.requestDevice();
+      const context = canvas.getContext("webgpu");
+      if (!context) {
+        throw new Error("Could not create a WebGPU canvas context.");
+      }
+
+      const format = navigator.gpu.getPreferredCanvasFormat();
+      const shader = device.createShaderModule({ code: computeShader });
+      const jointsBuffer = device.createBuffer({
+        size: MAX_JOINTS * 8,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+      });
+      const lockDirectionsBuffer = device.createBuffer({
+        size: MAX_SEGMENTS * 8,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+      });
+      const rotationModesBuffer = device.createBuffer({
+        size: MAX_SEGMENTS * 4,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+      });
+      device.queue.writeBuffer(rotationModesBuffer, 0, rotationModes);
+      const gridPointsBuffer = device.createBuffer({
+        size: MAX_GRID_POINTS * 8,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+      });
+      const gridReachabilityBuffer = device.createBuffer({
+        size: MAX_GRID_POINTS * 4,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST
+      });
+      const coverageCounterBuffer = device.createBuffer({
+        size: 4,
+        usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_SRC | GPUBufferUsage.COPY_DST
+      });
+      const coverageReadbackBuffer = device.createBuffer({
+        size: 4,
+        usage: GPUBufferUsage.MAP_READ | GPUBufferUsage.COPY_DST
+      });
+      const analysisParamsBuffer = device.createBuffer({
+        size: 16,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+      });
+      const paramsBuffer = device.createBuffer({
+        size: 48,
+        usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST
+      });
+
+      const computePipeline = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: shader, entryPoint: "solve" }
+      });
+      const analysisPipeline = device.createComputePipeline({
+        layout: "auto",
+        compute: { module: shader, entryPoint: "analyzeReachability" }
+      });
+
+      const makeRenderPipeline = (vertexEntry, fragmentEntry, topology = "triangle-list") => device.createRenderPipeline({
+        layout: "auto",
+        vertex: { module: shader, entryPoint: vertexEntry },
+        fragment: { module: shader, entryPoint: fragmentEntry, targets: [{ format }] },
+        primitive: { topology }
+      });
+
+      const backgroundPipeline = makeRenderPipeline("vsBackground", "fsBackground", "triangle-list");
+      const reachabilityDotPipeline = makeRenderPipeline("vsReachabilityDot", "fsColor");
+      const freeReachOutlinePipeline = makeRenderPipeline("vsFreeReachOutline", "fsFreeReachOutline");
+      const segmentPipeline = makeRenderPipeline("vsSegment", "fsColor");
+      const jointPipeline = makeRenderPipeline("vsJoint", "fsColor");
+
+      const makeBindGroup = (pipeline, entries) => device.createBindGroup({
+        layout: pipeline.getBindGroupLayout(0),
+        entries
+      });
+
+      const computeGroup = makeBindGroup(computePipeline, [
+        { binding: 0, resource: { buffer: jointsBuffer } },
+        { binding: 1, resource: { buffer: paramsBuffer } },
+        { binding: 3, resource: { buffer: lockDirectionsBuffer } },
+        { binding: 4, resource: { buffer: rotationModesBuffer } }
+      ]);
+      const analysisGroup = makeBindGroup(analysisPipeline, [
+        { binding: 1, resource: { buffer: paramsBuffer } },
+        { binding: 3, resource: { buffer: lockDirectionsBuffer } },
+        { binding: 4, resource: { buffer: rotationModesBuffer } },
+        { binding: 5, resource: { buffer: gridPointsBuffer } },
+        { binding: 6, resource: { buffer: gridReachabilityBuffer } },
+        { binding: 7, resource: { buffer: analysisParamsBuffer } },
+        { binding: 9, resource: { buffer: coverageCounterBuffer } }
+      ]);
+      const reachabilityDotGroup = makeBindGroup(reachabilityDotPipeline, [
+        { binding: 1, resource: { buffer: paramsBuffer } },
+        { binding: 5, resource: { buffer: gridPointsBuffer } },
+        { binding: 8, resource: { buffer: gridReachabilityBuffer } }
+      ]);
+      const freeReachOutlineGroup = makeBindGroup(freeReachOutlinePipeline, [
+        { binding: 1, resource: { buffer: paramsBuffer } }
+      ]);
+      const renderEntries = [
+        { binding: 1, resource: { buffer: paramsBuffer } },
+        { binding: 2, resource: { buffer: jointsBuffer } }
+      ];
+      const segmentGroup = makeBindGroup(segmentPipeline, renderEntries);
+      const jointGroup = makeBindGroup(jointPipeline, renderEntries);
+
+      context.configure({ device, format, alphaMode: "opaque" });
+
+      const target = { x: 0, y: 0 };
+      const viewOffset = { x: 0, y: 0 };
+      let dragging = "";
+      let lastPointerX = 0;
+      let lastPointerY = 0;
+      let pixelRatio = 1;
+      let width = 1;
+      let height = 1;
+
+      function workcellGeometry() {
+        return {
+          root: { x: width * 0.5, y: height * 0.76 },
+          linkLength: Math.min(width, height) * 0.032
+        };
+      }
+
+      function markReachabilityDirty() {
+        reachabilityDirty = true;
+        coverageGeneration += 1;
+        coveragePercent.textContent = "Calculating…";
+      }
+
+      function isUnrestrictedConfiguration() {
+        if (lockMask !== 0) {
+          return false;
+        }
+        for (let index = 0; index < segmentCount; index += 1) {
+          if (rotationModes[index] !== 0) {
+            return false;
+          }
+        }
+        return true;
+      }
+
+      function rebuildReachabilityGrid() {
+        const { root, linkLength } = workcellGeometry();
+        let spacing = GRID_SPACING_CSS * pixelRatio;
+        const points = [];
+        const buildPoints = () => {
+          points.length = 0;
+          for (let y = spacing; y < height; y += spacing) {
+            for (let x = spacing; x < width; x += spacing) {
+              points.push(x - viewOffset.x, y - viewOffset.y);
+            }
+          }
+        };
+        buildPoints();
+        while (points.length / 2 > MAX_GRID_POINTS) {
+          spacing *= 1.25;
+          buildPoints();
+        }
+        if (points.length === 0) {
+          points.push(width * 0.5, height * 0.5);
+        }
+
+        const pointData = new Float32Array(points);
+        gridPointCount = pointData.length / 2;
+        device.queue.writeBuffer(gridPointsBuffer, 0, pointData);
+        const analysisData = new ArrayBuffer(16);
+        new Uint32Array(analysisData)[0] = gridPointCount;
+        new Float32Array(analysisData)[1] = linkLength * 0.05;
+        device.queue.writeBuffer(analysisParamsBuffer, 0, analysisData);
+
+        const maxReach = segmentCount * linkLength;
+        const minReach = segmentCount % 2 === 0 ? 0 : linkLength;
+        let freeReachableCount = 0;
+        for (let index = 0; index < pointData.length; index += 2) {
+          const distance = Math.hypot(pointData[index] - root.x, pointData[index + 1] - root.y);
+          if (distance >= minReach && distance <= maxReach) {
+            freeReachableCount += 1;
+          }
+        }
+        maxFreeReachableCount = freeReachableCount;
+        markReachabilityDirty();
+      }
+
+      function readCoverage(generation, freeMaximum) {
+        coverageReadbackPending = true;
+        coverageReadbackBuffer.mapAsync(GPUMapMode.READ).then(() => {
+          const reachableCount = new Uint32Array(coverageReadbackBuffer.getMappedRange())[0];
+          coverageReadbackBuffer.unmap();
+          coverageReadbackPending = false;
+          if (generation !== coverageGeneration) {
+            reachabilityDirty = true;
+            return;
+          }
+          if (isUnrestrictedConfiguration()) {
+            coveragePercent.textContent = "100.0%";
+            return;
+          }
+          if (freeMaximum === 0) {
+            coveragePercent.textContent = "N/A";
+            return;
+          }
+          const percentage = Math.min(100, reachableCount / freeMaximum * 100);
+          coveragePercent.textContent = `${percentage.toFixed(1)}%`;
+        }).catch((error) => {
+          coverageReadbackPending = false;
+          console.error("Failed to read GPU grid coverage:", error);
+          if (generation !== coverageGeneration) {
+            reachabilityDirty = true;
+          } else {
+            coveragePercent.textContent = "Error";
+          }
+        });
+      }
+
+      function updateChainControls() {
+        chainSummary.textContent = `Chain · ${segmentCount}`;
+        chainCount.textContent = `${segmentCount} links`;
+        removeLinkButton.disabled = segmentCount <= MIN_SEGMENTS;
+        addLinkButton.disabled = segmentCount >= MAX_SEGMENTS;
+        linkList.replaceChildren();
+        for (let index = 0; index < segmentCount; index += 1) {
+          const bit = 1 << index;
+          const isLocked = (lockMask & bit) !== 0;
+          const row = document.createElement("div");
+          const rotation = document.createElement("select");
+          const button = document.createElement("button");
+          const label = document.createElement("span");
+          const state = document.createElement("span");
+          row.className = "link-row";
+          rotation.className = "rotation-select";
+          rotation.setAttribute("aria-label", `Rotation mode for link ${index + 1}`);
+          rotation.title = "Rotation relative to the preceding link";
+          rotation.innerHTML = '<option value="0">Free turn</option><option value="1">Clockwise</option><option value="2">Counter-clockwise</option>';
+          rotation.value = String(rotationModes[index]);
+          rotation.addEventListener("change", () => {
+            rotationModes[index] = Number(rotation.value);
+            lockMask &= ~bit;
+            pendingCaptureMask &= ~bit;
+            device.queue.writeBuffer(rotationModesBuffer, 0, rotationModes);
+            markReachabilityDirty();
+            updateChainControls();
+          });
+          button.type = "button";
+          button.className = "link-lock";
+          button.setAttribute("aria-pressed", String(isLocked));
+          button.setAttribute("aria-label", `${isLocked ? "Unlock" : "Lock"} link ${index + 1}`);
+          label.textContent = isLocked ? "Unlock" : "Lock";
+          state.className = "link-state";
+          state.textContent = `L${String(index + 1).padStart(2, "0")}`;
+          button.append(label, state);
+          button.addEventListener("click", () => {
+            if (lockMask & bit) {
+              lockMask &= ~bit;
+              pendingCaptureMask &= ~bit;
+            } else {
+              lockMask |= bit;
+              pendingCaptureMask |= bit;
+            }
+            markReachabilityDirty();
+            updateChainControls();
+          });
+          row.append(rotation, button);
+          linkList.append(row);
+        }
+      }
+
+      function changeSegmentCount(change) {
+        const nextCount = Math.max(MIN_SEGMENTS, Math.min(MAX_SEGMENTS, segmentCount + change));
+        if (nextCount < segmentCount) {
+          const retainedMask = (1 << nextCount) - 1;
+          lockMask &= retainedMask;
+          pendingCaptureMask &= retainedMask;
+        }
+        segmentCount = nextCount;
+        rebuildReachabilityGrid();
+        updateChainControls();
+      }
+
+      removeLinkButton.addEventListener("click", () => changeSegmentCount(-1));
+      addLinkButton.addEventListener("click", () => changeSegmentCount(1));
+
+      function resetTarget() {
+        target.x = width * 0.58 - viewOffset.x;
+        target.y = height * 0.68 - viewOffset.y;
+      }
+
+      function resize() {
+        const rect = canvas.getBoundingClientRect();
+        pixelRatio = Math.min(window.devicePixelRatio || 1, 2);
+        width = Math.max(1, Math.round(rect.width * pixelRatio));
+        height = Math.max(1, Math.round(rect.height * pixelRatio));
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+        rebuildReachabilityGrid();
+        if (target.x === 0 && target.y === 0) {
+          resetTarget();
+        }
+      }
+
+      function moveTarget(event) {
+        const rect = canvas.getBoundingClientRect();
+        target.x = (event.clientX - rect.left) * canvas.width / rect.width - viewOffset.x;
+        target.y = (event.clientY - rect.top) * canvas.height / rect.height - viewOffset.y;
+      }
+
+      canvas.addEventListener("pointerdown", (event) => {
+        if (event.button === 2) {
+          dragging = "pan";
+          lastPointerX = event.clientX;
+          lastPointerY = event.clientY;
+        } else if (event.button === 0) {
+          dragging = "target";
+          moveTarget(event);
+        } else {
+          return;
+        }
+        canvas.setPointerCapture(event.pointerId);
+        event.preventDefault();
+      });
+      canvas.addEventListener("pointermove", (event) => {
+        if (dragging === "target") {
+          moveTarget(event);
+        } else if (dragging === "pan") {
+          const rect = canvas.getBoundingClientRect();
+          viewOffset.x += (event.clientX - lastPointerX) * canvas.width / rect.width;
+          viewOffset.y += (event.clientY - lastPointerY) * canvas.height / rect.height;
+          lastPointerX = event.clientX;
+          lastPointerY = event.clientY;
+          rebuildReachabilityGrid();
+        }
+      });
+      canvas.addEventListener("pointerup", () => { dragging = ""; });
+      canvas.addEventListener("pointercancel", () => { dragging = ""; });
+      canvas.addEventListener("contextmenu", (event) => event.preventDefault());
+      resetButton.addEventListener("click", resetTarget);
+      window.addEventListener("keydown", (event) => {
+        if (event.key.toLowerCase() === "r") resetTarget();
+      });
+      new ResizeObserver(resize).observe(canvas);
+      resize();
+      resetTarget();
+      updateChainControls();
+
+      const params = new ArrayBuffer(48);
+      const floats = new Float32Array(params);
+      const integers = new Uint32Array(params);
+
+      function frame() {
+        const { root, linkLength } = workcellGeometry();
+        let shouldReadCoverage = false;
+        let readbackGeneration = 0;
+        let readbackFreeMaximum = 0;
+        floats[0] = target.x;
+        floats[1] = target.y;
+        floats[2] = width;
+        floats[3] = height;
+        floats[4] = root.x;
+        floats[5] = root.y;
+        floats[6] = linkLength;
+        integers[7] = segmentCount;
+        integers[8] = lockMask;
+        integers[9] = pendingCaptureMask;
+        floats[10] = viewOffset.x;
+        floats[11] = viewOffset.y;
+        device.queue.writeBuffer(paramsBuffer, 0, params);
+
+        const encoder = device.createCommandEncoder();
+        const computePass = encoder.beginComputePass();
+        computePass.setPipeline(computePipeline);
+        computePass.setBindGroup(0, computeGroup);
+        computePass.dispatchWorkgroups(1);
+        computePass.end();
+        if (reachabilityDirty) {
+          device.queue.writeBuffer(coverageCounterBuffer, 0, new Uint32Array([0]));
+          const analysisPass = encoder.beginComputePass();
+          analysisPass.setPipeline(analysisPipeline);
+          analysisPass.setBindGroup(0, analysisGroup);
+          analysisPass.dispatchWorkgroups(Math.ceil(gridPointCount / 64));
+          analysisPass.end();
+          if (!coverageReadbackPending) {
+            encoder.copyBufferToBuffer(coverageCounterBuffer, 0, coverageReadbackBuffer, 0, 4);
+            shouldReadCoverage = true;
+            readbackGeneration = coverageGeneration;
+            readbackFreeMaximum = maxFreeReachableCount;
+          }
+          reachabilityDirty = false;
+        }
+
+        const renderPass = encoder.beginRenderPass({
+          colorAttachments: [{
+            view: context.getCurrentTexture().createView(),
+            clearValue: { r: 0.16, g: 0.09, b: 0.30, a: 1 },
+            loadOp: "clear",
+            storeOp: "store"
+          }]
+        });
+        renderPass.setPipeline(backgroundPipeline);
+        renderPass.draw(3);
+        renderPass.setPipeline(reachabilityDotPipeline);
+        renderPass.setBindGroup(0, reachabilityDotGroup);
+        renderPass.draw(6, gridPointCount);
+        renderPass.setPipeline(freeReachOutlinePipeline);
+        renderPass.setBindGroup(0, freeReachOutlineGroup);
+        renderPass.draw(6);
+        renderPass.setPipeline(segmentPipeline);
+        renderPass.setBindGroup(0, segmentGroup);
+        renderPass.draw(segmentCount * 6);
+        renderPass.setPipeline(jointPipeline);
+        renderPass.setBindGroup(0, jointGroup);
+        renderPass.draw(18, segmentCount + 2);
+        renderPass.end();
+        device.queue.submit([encoder.finish()]);
+        if (shouldReadCoverage) {
+          readCoverage(readbackGeneration, readbackFreeMaximum);
+        }
+        pendingCaptureMask = 0;
+        requestAnimationFrame(frame);
+      }
+
+      device.lost.then((info) => {
+        if (info.reason !== "destroyed") {
+          showError(`The WebGPU device was lost: ${info.message || info.reason}. Reload the page after checking the graphics driver.`);
+        }
+      });
+
+      const gpuName = adapterInfo.device || adapterInfo.description || "hardware adapter";
+      setStatus(`WebGPU active · ${gpuName}`, "ready");
+      requestAnimationFrame(frame);
+    }
+
+    start().catch((error) => {
+      console.error("WebGPU initialization failed:", error);
+      showError(error instanceof Error ? error.message : String(error));
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#000000">
+  <meta name="description" content="GPU-rendered planar and spatial inverse kinematics demos.">
+  <title>Robot IK Workcell</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Arial, Helvetica, sans-serif;
+      background: #000;
+      color: #f5f5f5;
+      font-synthesis: none;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      min-width: 320px;
+      min-height: 100vh;
+      margin: 0;
+      background: #000;
+    }
+
+    main {
+      width: min(1120px, calc(100% - 48px));
+      margin: 0 auto;
+      padding: clamp(32px, 8vw, 88px) 0 40px;
+    }
+
+    .eyebrow {
+      margin: 0 0 14px;
+      color: #fff;
+      font-size: 15px;
+      font-weight: 700;
+    }
+
+    h1 {
+      max-width: 780px;
+      margin: 0;
+      font-size: clamp(48px, 8vw, 92px);
+      font-weight: 650;
+      line-height: .98;
+      letter-spacing: -.045em;
+    }
+
+    .intro {
+      max-width: 700px;
+      margin: 22px 0 0;
+      color: #c4c4c4;
+      font-size: clamp(18px, 2.2vw, 24px);
+      line-height: 1.4;
+    }
+
+    .demo-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 18px;
+      margin-top: 56px;
+    }
+
+    article {
+      display: flex;
+      min-height: 270px;
+      flex-direction: column;
+      align-items: flex-start;
+      padding: 26px;
+      border: 1px solid #444;
+      background: #0b0b0b;
+    }
+
+    .index {
+      margin: 0 0 18px;
+      color: #aaa;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    h2 {
+      margin: 0;
+      font-size: clamp(26px, 3vw, 36px);
+      font-weight: 600;
+      line-height: 1.1;
+    }
+
+    article p:not(.index) {
+      max-width: 470px;
+      margin: 14px 0 24px;
+      color: #bdbdbd;
+      line-height: 1.55;
+    }
+
+    a {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: auto;
+      padding: 11px 14px;
+      border: 1px solid #888;
+      color: #fff;
+      font-size: 15px;
+      text-decoration: none;
+    }
+
+    a:hover { background: #222; }
+    a:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+
+    footer {
+      margin-top: 28px;
+      padding-top: 18px;
+      border-top: 1px solid #444;
+      color: #aaa;
+      font-size: 14px;
+      line-height: 1.5;
+    }
+
+    @media (max-width: 680px) {
+      main { width: min(100% - 32px, 520px); }
+      .demo-grid { grid-template-columns: 1fr; gap: 12px; margin-top: 38px; }
+      article { min-height: 240px; padding: 22px; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <p class="eyebrow">INDUSTRIAL ROBOTICS // GPU IK</p>
+      <h1>Robot IK<br>Workcell</h1>
+      <p class="intro">Interactive inverse kinematics, rendered on the GPU. Choose a planar or spatial chain to explore reach and joint constraints.</p>
+    </header>
+
+    <section class="demo-grid" aria-label="Inverse kinematics demos">
+      <article>
+        <p class="index">01 / PLANAR</p>
+        <h2>Planar IK</h2>
+        <p>Move the end target, pan the work area, and adjust each link's turn direction or lock. Compare reachable positions with the free-turn maximum.</p>
+        <a href="./index-2d.html">Open 2D workcell <span aria-hidden="true">→</span></a>
+      </article>
+      <article>
+        <p class="index">02 / SPATIAL</p>
+        <h2>Spatial IK</h2>
+        <p>Move the target through 3D space, orbit the model, and choose a rotation plane or full 3D motion for each link.</p>
+        <a href="./index-3d.html">Open 3D workcell <span aria-hidden="true">→</span></a>
+      </article>
+    </section>
+
+    <footer>
+      Requires a WebGPU-capable browser and hardware adapter. Use HTTPS when hosted; localhost is supported for local testing. No external libraries or runtime assets are required.
+    </footer>
+  </main>
+</body>
+</html>
