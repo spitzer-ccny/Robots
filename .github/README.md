@@ -12,6 +12,7 @@
 **[About](#about) •
 [Install](#install) •
 [Docs](../../../wiki) •
+[IK demos](#interactive-ik-demos) •
 [Support](#support) •
 [Sponsors](#sponsors)**
 
@@ -22,6 +23,10 @@
 **Robots** is a plugin for **[Rhino 8](https://www.rhino3d.com/)** and the **Grasshopper** visual programming interface, with a .NET API for use in custom applications and automation. It lets users create, check, simulate, and save manufacturer-specific robot programs.
 
 Supported manufacturers include **ABB**, **KUKA**, **UR**, **Staubli**, **Franka Emika**, **Doosan**, **Fanuc**, **Igus**, and **Jaka**. Robots can load robot systems, tools, frames, and meshes from XML/3DM libraries, use custom post-processors, and generate manufacturer-specific robot code.
+
+## Interactive IK demos
+
+**[Open the Robot IK demos](https://spitzer-ccny.github.io/Robots/)** to try the [2D planar workcell](https://spitzer-ccny.github.io/Robots/index-2d.html) or the [3D spatial workcell](https://spitzer-ccny.github.io/Robots/index-3d.html) in your browser. A WebGPU-capable browser is required.
 
 ## Install
 
